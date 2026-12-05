@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const validation = require('../src/services/validaciones');
+const Persona = require('../src/models/Persona');
 
 test('validates person fields and calculates age', () => {
   const person = validation.persona({
@@ -19,4 +20,13 @@ test('rejects future dates, invalid phone and non-http profile URLs', () => {
 test('accepts the allowed phone formats and types', () => {
   assert.equal(validation.telefono('+123456789'), '+123456789');
   assert.equal(validation.tipoTelefono('Celular'), 'Celular');
+});
+
+test('domain model validates setters and exposes no writable public fields', () => {
+  const person = new Persona({
+    id: 1, nombre: 'Ana', apellido: 'Gómez', fechaNacimiento: '1992-05-14', ciudad: 'Bogotá',
+  });
+  assert.equal(person.toJSON().nombre, 'Ana');
+  assert.equal(Object.keys(person).length, 0);
+  assert.throws(() => { person.estado = 2; }, TypeError);
 });
