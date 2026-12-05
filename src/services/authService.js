@@ -167,30 +167,53 @@ async function iniciarOAuth(provider, { code, state, error }) {
   const oauthToken = await tokenProveedor(provider, code);
   const profile = await config.perfil(oauthToken.access_token);
   if (!profile.correo) throw new AppError(400, 'El proveedor no entregó un correo electrónico');
+  if (!profile.id) throw new AppError(400, 'El proveedor no entregó un identificador de cuenta');
   const correo = validarCorreo(profile.correo);
   if (provider === 'google' && !profile.correoVerificado) throw new AppError(400, 'Google no confirmó el correo electrónico');
 
   const cuenta = await sql.begin(async tx => {
-    let rows = await tx`SELECT id, email, name, password_hash, verified_at FROM authentication.accounts WHERE email = ${correo} FOR UPDATE`;
+    let rows = await tx`SELECT a.id, a.email, a.name, a.password_hash, a.verified_at
+      FROM authentication.provider_identities p
+      JOIN authentication.accounts a ON a.id = p.account_id
+      WHERE p.provider = ${provider} AND p.provider_user_id = ${String(profile.id)}
+      FOR UPDATE OF a`;
     let row = rows[0];
+    const identityAlreadyLinked = Boolean(row);
+    if (!row) {
+      rows = await tx`SELECT id, email, name, password_hash, verified_at
+        FROM authentication.accounts WHERE email = ${correo} FOR UPDATE`;
+      row = rows[0];
+    }
     if (!row) {
       rows = await tx`INSERT INTO authentication.accounts (email, name, password_hash, verified_at)
         VALUES (${correo}, ${profile.nombre || correo}, NULL, now())
+        ON CONFLICT (email) DO NOTHING
         RETURNING id, email, name, password_hash, verified_at`;
       row = rows[0];
-    } else if (!row.verified_at) {
+      if (!row) {
+        rows = await tx`SELECT id, email, name, password_hash, verified_at
+          FROM authentication.accounts WHERE email = ${correo} FOR UPDATE`;
+        row = rows[0];
+      }
+    }
+    if (!row.verified_at) {
       rows = await tx`UPDATE authentication.accounts SET password_hash = NULL, verified_at = now()
         WHERE id = ${row.id} RETURNING id, email, name, password_hash, verified_at`;
       row = rows[0];
     }
-    try {
-      await tx`INSERT INTO authentication.provider_identities (account_id, provider, provider_user_id)
-        VALUES (${row.id}, ${provider}, ${String(profile.id)})`;
-    } catch (error) {
-      if (error.code !== '23505') throw error;
-      const same = await tx`SELECT account_id FROM authentication.provider_identities
-        WHERE provider = ${provider} AND provider_user_id = ${String(profile.id)}`;
-      if (!same.length || same[0].account_id !== row.id) throw new AppError(409, 'La identidad OAuth ya está vinculada a otra cuenta');
+    if (!identityAlreadyLinked) {
+      const inserted = await tx`INSERT INTO authentication.provider_identities
+          (account_id, provider, provider_user_id)
+        VALUES (${row.id}, ${provider}, ${String(profile.id)})
+        ON CONFLICT (provider, provider_user_id) DO NOTHING
+        RETURNING account_id`;
+      if (!inserted.length) {
+        const same = await tx`SELECT account_id FROM authentication.provider_identities
+          WHERE provider = ${provider} AND provider_user_id = ${String(profile.id)}`;
+        if (!same.length || same[0].account_id !== row.id) {
+          throw new AppError(409, 'La identidad OAuth ya está vinculada a otra cuenta');
+        }
+      }
     }
     return asCuenta(row);
   });
