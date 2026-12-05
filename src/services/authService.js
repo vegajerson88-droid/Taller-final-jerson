@@ -1,4 +1,4 @@
-const { randomBytes, randomInt, createHash } = require('node:crypto');
+const { randomBytes, randomInt, createHash, timingSafeEqual } = require('node:crypto');
 const { sql } = require('../config/database');
 const Cuenta = require('../models/Cuenta');
 const { AppError } = require('../utils/errores');
@@ -62,7 +62,9 @@ async function verificarCorreo({ correo, codigo }) {
     await sql`UPDATE authentication.email_verifications SET consumed_at = now() WHERE id = ${item.id}`;
     throw new AppError(400, 'Código inválido, usado o vencido');
   }
-  if (sha256(codigo) !== item.code_hash) {
+  const submittedHash = Buffer.from(sha256(codigo));
+  const storedHash = Buffer.from(item.code_hash);
+  if (!timingSafeEqual(submittedHash, storedHash)) {
     await sql`UPDATE authentication.email_verifications
       SET attempts = attempts + 1, consumed_at = CASE WHEN attempts + 1 >= 5 THEN now() ELSE consumed_at END
       WHERE id = ${item.id} AND consumed_at IS NULL AND expires_at > now() AND attempts < 5`;
