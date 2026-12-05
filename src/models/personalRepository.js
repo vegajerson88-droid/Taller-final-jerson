@@ -2,7 +2,7 @@ const { sql } = require('../config/database');
 
 async function listarPersonas() {
   return sql`
-    SELECT u.id, u.nombre, u.apellido, u.fecha_nacimiento AS "fechaNacimiento", u.ciudad,
+    SELECT u.id, u.nombre, u.apellido, u.fecha_nacimiento::text AS "fechaNacimiento", u.ciudad,
       COALESCE(json_agg(DISTINCT jsonb_build_object(
         'id', t.id, 'usuarioId', t.usuario_id, 'numero', t.numero, 'tipo', t.tipo, 'activo', t.activo
       )) FILTER (WHERE t.id IS NOT NULL), '[]'::json) AS telefonos,
@@ -21,7 +21,7 @@ async function listarPersonas() {
 
 async function obtenerPersona(id) {
   const rows = await sql`
-    SELECT u.id, u.nombre, u.apellido, u.fecha_nacimiento AS "fechaNacimiento", u.ciudad,
+    SELECT u.id, u.nombre, u.apellido, u.fecha_nacimiento::text AS "fechaNacimiento", u.ciudad,
       COALESCE((SELECT json_agg(jsonb_build_object(
         'id', t.id, 'usuarioId', t.usuario_id, 'numero', t.numero, 'tipo', t.tipo, 'activo', t.activo
       )) FROM personal_management.telefono t WHERE t.usuario_id = u.id), '[]'::json) AS telefonos,
@@ -40,7 +40,7 @@ async function crearPersona(persona) {
   const rows = await sql`INSERT INTO personal_management.usuario
     (nombre, apellido, fecha_nacimiento, ciudad, estado)
     VALUES (${persona.nombre}, ${persona.apellido}, ${persona.fechaNacimiento}, ${persona.ciudad}, 1)
-    RETURNING id, nombre, apellido, fecha_nacimiento AS "fechaNacimiento", ciudad`;
+    RETURNING id, nombre, apellido, fecha_nacimiento::text AS "fechaNacimiento", ciudad`;
   return rows[0];
 }
 
@@ -49,7 +49,7 @@ async function actualizarPersona(id, persona) {
     SET nombre = ${persona.nombre}, apellido = ${persona.apellido},
       fecha_nacimiento = ${persona.fechaNacimiento}, ciudad = ${persona.ciudad}
     WHERE id = ${id} AND estado = 1
-    RETURNING id, nombre, apellido, fecha_nacimiento AS "fechaNacimiento", ciudad`;
+    RETURNING id, nombre, apellido, fecha_nacimiento::text AS "fechaNacimiento", ciudad`;
   return rows[0] || null;
 }
 
@@ -60,9 +60,12 @@ async function eliminarPersona(id) {
 }
 
 async function listarTelefonos(usuarioId) {
+  if (usuarioId) {
+    return sql`SELECT id, usuario_id AS "usuarioId", numero, tipo, activo
+      FROM personal_management.telefono WHERE usuario_id = ${usuarioId} ORDER BY id`;
+  }
   return sql`SELECT id, usuario_id AS "usuarioId", numero, tipo, activo
     FROM personal_management.telefono
-    WHERE ${usuarioId ? sql`usuario_id = ${usuarioId}` : sql`true`}
     ORDER BY id`;
 }
 
@@ -119,11 +122,18 @@ async function eliminarRed(id) {
 }
 
 async function listarPerfiles(usuarioId) {
+  if (usuarioId) {
+    return sql`SELECT p.red_social_id AS "redSocialId", p.usuario_id AS "usuarioId",
+        p.url_perfil AS "urlPerfil", r.nombre AS "nombreRed"
+      FROM personal_management.perfil_social p
+      JOIN personal_management.red_social r ON r.id = p.red_social_id
+      WHERE p.usuario_id = ${usuarioId}
+      ORDER BY p.usuario_id, p.red_social_id`;
+  }
   return sql`SELECT p.red_social_id AS "redSocialId", p.usuario_id AS "usuarioId",
       p.url_perfil AS "urlPerfil", r.nombre AS "nombreRed"
     FROM personal_management.perfil_social p
     JOIN personal_management.red_social r ON r.id = p.red_social_id
-    WHERE ${usuarioId ? sql`p.usuario_id = ${usuarioId}` : sql`true`}
     ORDER BY p.usuario_id, p.red_social_id`;
 }
 
