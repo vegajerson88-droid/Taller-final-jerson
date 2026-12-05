@@ -78,6 +78,7 @@ Los valores reales se configuran localmente en `.env` o en el panel de Render. N
 | `GOOGLE_CALLBACK_URL` | Autenticación | URL HTTPS pública terminada en `/api/auth/google/callback`. |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Autenticación | Credenciales privadas de la aplicación OAuth de Meta. |
 | `FACEBOOK_CALLBACK_URL` | Autenticación | URL HTTPS pública terminada en `/api/auth/facebook/callback`. |
+| `FACEBOOK_GRAPH_VERSION` | Autenticación | Versión de Graph API de Facebook; predeterminado `v24.0`. |
 | `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID` | Autenticación | Servicio y plantilla transaccional de EmailJS. |
 | `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY` | Autenticación | Claves EmailJS usadas desde el backend. |
 | `GESTION_SERVICE_URL` | Reportes | URL HTTPS base de srv-gestion, sin rutas, por ejemplo `https://...onrender.com`. |
