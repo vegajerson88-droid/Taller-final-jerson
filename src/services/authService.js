@@ -146,7 +146,7 @@ async function tokenProveedor(provider, code) {
       client_secret: config.clientSecret(),
       redirect_uri: config.callback(),
       code,
-      grant_type: 'authorization_code',
+      ...(provider === 'google' ? { grant_type: 'authorization_code' } : {}),
   });
   const response = provider === 'facebook'
     ? await fetch(`${config.token}?${credentials}`)

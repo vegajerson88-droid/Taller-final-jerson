@@ -1,4 +1,5 @@
 const { AppError } = require('../utils/errores');
+const facebookVersion = process.env.FACEBOOK_GRAPH_VERSION || 'v24.0';
 
 const estrategias = {
   google: {
@@ -21,11 +22,11 @@ const estrategias = {
     clientId: () => process.env.FACEBOOK_APP_ID,
     clientSecret: () => process.env.FACEBOOK_APP_SECRET,
     callback: () => process.env.FACEBOOK_CALLBACK_URL,
-    authorize: 'https://www.facebook.com/v20.0/dialog/oauth',
-    token: 'https://graph.facebook.com/v20.0/oauth/access_token',
+    authorize: `https://www.facebook.com/${facebookVersion}/dialog/oauth`,
+    token: `https://graph.facebook.com/${facebookVersion}/oauth/access_token`,
     scopes: 'email public_profile',
     async perfil(accessToken) {
-      const response = await fetch(`https://graph.facebook.com/me?fields=id,name,email&access_token=${encodeURIComponent(accessToken)}`);
+      const response = await fetch(`https://graph.facebook.com/${facebookVersion}/me?fields=id,name,email&access_token=${encodeURIComponent(accessToken)}`);
       if (!response.ok) throw new AppError(502, 'No fue posible obtener el perfil de Facebook');
       const profile = await response.json();
       return { id: profile.id, correo: profile.email, nombre: profile.name, correoVerificado: Boolean(profile.email) };
