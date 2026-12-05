@@ -7,8 +7,7 @@ CREATE TABLE IF NOT EXISTS personal_management.usuario (
   fecha_nacimiento DATE NOT NULL,
   ciudad VARCHAR(100) NOT NULL,
   estado SMALLINT NOT NULL DEFAULT 1 CHECK (estado IN (0, 1)),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (fecha_nacimiento <= CURRENT_DATE)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS personal_management.telefono (
