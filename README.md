@@ -8,9 +8,9 @@ La entrega evalúa el backend. La aplicación React Native se desarrolla y eval�
 
 | Servicio | Rama | Responsabilidad | Plataforma | URL pública |
 |---|---|---|---|---|
-| Autenticación | `srv-autenticacion` | Registro, correo verificado, Google/Facebook OAuth 2.0 y JWT HS256 | Render | Pendiente de despliegue |
-| Gestión de personal | `srv-gestion` | CRUD de personas, teléfonos, redes y perfiles sociales | Render | Pendiente de despliegue |
-| Reportes | `srv-reportes` | PDF de personas activas, consultando gestión por HTTPS | Render | Pendiente de despliegue |
+| Autenticación | `srv-autenticacion` | Registro, correo verificado, Google/Facebook OAuth 2.0 y JWT HS256 | Render | [taller-final-autenticacion](https://taller-final-autenticacion.onrender.com) |
+| Gestión de personal | `srv-gestion` | CRUD de personas, teléfonos, redes y perfiles sociales | Render | [taller-final-gestion](https://taller-final-gestion.onrender.com) |
+| Reportes | `srv-reportes` | PDF de personas activas, consultando gestión por HTTPS | Render | [taller-final-reportes](https://taller-final-reportes.onrender.com) |
 
 Las ramas de los servicios son independientes y no se fusionan entre sí ni en `main`. Cada servicio tiene su propio `package.json`, `.env.example`, `.gitignore`, `src/` por capas y comando `npm start`.
 
@@ -30,8 +30,8 @@ Solo autenticación firma el JWT. Gestión y reportes verifican el mismo `JWT_SE
 - `parametrization/01_authentication.sql`: esquema, tablas y registro ficticio de autenticación.
 - `parametrization/02_personal_management.sql`: tablas de personal, relaciones y datos ficticios.
 - `postman/`: colección exportada con variables para servicios y token.
-- `docs/evidencias/`: capturas que deben agregarse después de ejecutar los flujos reales.
-- `docs/reporte_ejemplo.pdf`: reporte descargado desde el servicio desplegado; requiere despliegue y datos.
+- `docs/evidencias/`: capturas de despliegue y pruebas reales, pendientes de recopilar sin datos personales ni secretos.
+- `docs/reporte_ejemplo.pdf`: reporte real descargado desde el servicio desplegado; pendiente de agregar una copia sin datos personales.
 
 ## Requisitos
 
@@ -95,16 +95,18 @@ Registre en cada proveedor las URL HTTPS de callback configuradas en sus variabl
 
 La API genera y persiste un `state` aleatorio, consume el Authorization Code en el backend y redirige con un código de un solo uso (máximo cinco minutos). El JWT no aparece en la URL. Para probar en navegador, `APP_REDIRECT_URL` debe apuntar a `https://<dominio-auth>/api/auth/oauth/resultado`; esa página muestra el código para canjearlo en `POST /api/auth/oauth/token`. Google debe tener el usuario de prueba autorizado. Facebook en modo desarrollo solo permite roles de la aplicación.
 
+En Render, el callback de autenticación es `https://taller-final-autenticacion.onrender.com/api/auth/google/callback` para Google y `https://taller-final-autenticacion.onrender.com/api/auth/facebook/callback` para Facebook. Los flujos OAuth de producción aún requieren una prueba de extremo a extremo.
+
 ## Despliegue en Render
 
-Crear tres Web Services conectados al mismo repositorio, seleccionando respectivamente `srv-autenticacion`, `srv-gestion` y `srv-reportes`. Para cada uno:
+Los tres Web Services están desplegados desde las ramas `srv-autenticacion`, `srv-gestion` y `srv-reportes`. Para reproducir la configuración:
 
 - Build command: `npm install`
 - Start command: `npm start`
 - Configurar únicamente las variables requeridas para ese servicio en **Environment**.
 - Comprobar `GET /` tras el despliegue.
 
-Use las URLs HTTPS públicas de producción, no direcciones de preview privadas. Configure el mismo `JWT_SECRET` exacto en los tres servicios y `GESTION_SERVICE_URL` en reportes. Render puede suspender servicios gratuitos; permita tiempo para el primer despertar.
+Configure el mismo `JWT_SECRET` exacto en los tres servicios y `GESTION_SERVICE_URL=https://taller-final-gestion.onrender.com` en reportes. Render puede suspender servicios gratuitos; permita tiempo para el primer despertar. Los tres endpoints `GET /` responden con estado activo.
 
 ## Endpoints
 
@@ -167,7 +169,7 @@ El servicio `srv-reportes` genera documentos con [PDFKit](https://www.npmjs.com/
 
 Importe `postman/Taller-final.postman_collection.json`. Configure `auth_base`, `gestion_base`, `reportes_base` y `token` como variables de colección. Las URLs se deben actualizar con los dominios públicos de Render y el token se obtiene al iniciar sesión.
 
-La rúbrica solicita capturas reales en `docs/evidencias/`: rama y despliegue de cada servicio, correo de verificación recibido, acceso Google, acceso Facebook, una operación de cada recurso, errores controlados y descarga del PDF. No incluya secretos en las capturas. `docs/reporte_ejemplo.pdf` también debe obtenerse desde el servicio desplegado.
+Se han probado en Postman el registro y verificación de correo, el inicio de sesión, el perfil autenticado, operaciones de personas, teléfonos y perfiles sociales, respuestas de autorización y validación, y la descarga del PDF. Los flujos OAuth de Google y Facebook y las capturas de evidencia aún están pendientes. La rúbrica solicita capturas reales en `docs/evidencias/`: rama y despliegue de cada servicio, correo de verificación recibido, acceso Google, acceso Facebook, una operación de cada recurso, errores controlados y descarga del PDF. No incluya secretos ni datos personales en las capturas. El PDF de ejemplo descargado debe agregarse a `docs/reporte_ejemplo.pdf` solo después de retirar o anonimizar datos personales.
 
 ## Entrega segura
 
