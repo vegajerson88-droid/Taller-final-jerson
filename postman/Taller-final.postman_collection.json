@@ -93,8 +93,8 @@
           "request": { "method": "GET", "url": "{{auth_base}}/api/auth/google" }
         },
         {
-          "name": "Iniciar OAuth Facebook (abrir en navegador)",
-          "request": { "method": "GET", "url": "{{auth_base}}/api/auth/facebook" }
+          "name": "Iniciar OAuth GitHub (abrir en navegador)",
+          "request": { "method": "GET", "url": "{{auth_base}}/api/auth/github" }
         },
         {
           "name": "Canjear código OAuth por JWT",

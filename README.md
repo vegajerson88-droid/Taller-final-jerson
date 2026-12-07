@@ -8,7 +8,7 @@ La entrega evalúa el backend. La aplicación React Native se desarrolla y eval�
 
 | Servicio | Rama | Responsabilidad | Plataforma | URL pública |
 |---|---|---|---|---|
-| Autenticación | `srv-autenticacion` | Registro, correo verificado, Google/Facebook OAuth 2.0 y JWT HS256 | Render | [taller-final-autenticacion](https://taller-final-autenticacion.onrender.com) |
+| Autenticación | `srv-autenticacion` | Registro, correo verificado, Google/GitHub OAuth 2.0 y JWT HS256 | Render | [taller-final-autenticacion](https://taller-final-autenticacion.onrender.com) |
 | Gestión de personal | `srv-gestion` | CRUD de personas, teléfonos, redes y perfiles sociales | Render | [taller-final-gestion](https://taller-final-gestion.onrender.com) |
 | Reportes | `srv-reportes` | PDF de personas activas, consultando gestión por HTTPS | Render | [taller-final-reportes](https://taller-final-reportes.onrender.com) |
 
@@ -37,12 +37,16 @@ Solo autenticación firma el JWT. Gestión y reportes verifican el mismo `JWT_SE
 
 - Node.js 20.12 o superior y npm.
 - Un proyecto PostgreSQL en Supabase con acceso al pooler y SSL.
-- Cuentas y credenciales propias de Google OAuth, Facebook OAuth y EmailJS.
+- Cuentas y credenciales propias de Google OAuth, GitHub OAuth y EmailJS.
 - Tres servicios Render (uno por rama) y cuatro ramas accesibles al instructor.
+
+GitHub OAuth reemplaza Facebook OAuth porque no fue posible verificar la cuenta de Meta. El enunciado original pide Facebook; confirmar con el instructor que acepta esta sustitución antes de la entrega.
 
 ## Configuración de Supabase
 
 Ejecute, en este orden, los scripts `parametrization/01_authentication.sql` y `parametrization/02_personal_management.sql` desde el SQL Editor de Supabase. Los objetos se crean en los esquemas `authentication` y `personal_management`, no en `public`. Los datos incluidos son ficticios.
+
+Para una base ya creada, ejecute también `parametrization/03_github_oauth.sql` para permitir estados e identidades GitHub. Este cambio conserva la compatibilidad con identidades Facebook antiguas en la base, pero el servicio ya no ofrece rutas Facebook ni crea nuevas identidades de ese proveedor.
 
 Copie la conexión PostgreSQL del pooler desde **Connect** en Supabase. Use usuario `postgres.[ref-del-proyecto]`, SSL y el modo de pooler indicado para su plataforma. Configure la URL completa como `DATABASE_URL` en los dos servicios que acceden a la base; nunca publique su contenido.
 
@@ -76,9 +80,8 @@ Los valores reales se configuran localmente en `.env` o en el panel de Render. N
 | `APP_REDIRECT_URL` | Autenticación | En la entrega apunta a `/api/auth/oauth/resultado`; para la app se sustituye por su deep link. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Autenticación | Credenciales privadas de la aplicación OAuth de Google. |
 | `GOOGLE_CALLBACK_URL` | Autenticación | URL HTTPS pública terminada en `/api/auth/google/callback`. |
-| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Autenticación | Credenciales privadas de la aplicación OAuth de Meta. |
-| `FACEBOOK_CALLBACK_URL` | Autenticación | URL HTTPS pública terminada en `/api/auth/facebook/callback`. |
-| `FACEBOOK_GRAPH_VERSION` | Autenticación | Versión de Graph API de Facebook; predeterminado `v24.0`. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Autenticación | Credenciales privadas de la aplicación OAuth de GitHub. |
+| `GITHUB_CALLBACK_URL` | Autenticación | `https://taller-final-autenticacion.onrender.com/api/auth/github/callback`. |
 | `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID` | Autenticación | Servicio y plantilla transaccional de EmailJS. |
 | `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY` | Autenticación | Claves EmailJS usadas desde el backend. |
 | `GESTION_SERVICE_URL` | Reportes | URL HTTPS base de srv-gestion, sin rutas, por ejemplo `https://...onrender.com`. |
@@ -91,11 +94,11 @@ La plantilla EmailJS debe enviar al campo **To Email** `{{to_email}}` y mostrar 
 Registre en cada proveedor las URL HTTPS de callback configuradas en sus variables:
 
 - Google: `https://<dominio-auth>/api/auth/google/callback`; scopes solicitados: `openid email profile`.
-- Facebook: `https://<dominio-auth>/api/auth/facebook/callback`; permisos solicitados: `email public_profile`.
+- GitHub: `https://<dominio-auth>/api/auth/github/callback`; scope solicitado: `user:email`.
 
-La API genera y persiste un `state` aleatorio, consume el Authorization Code en el backend y redirige con un código de un solo uso (máximo cinco minutos). El JWT no aparece en la URL. Para probar en navegador, `APP_REDIRECT_URL` debe apuntar a `https://<dominio-auth>/api/auth/oauth/resultado`; esa página muestra el código para canjearlo en `POST /api/auth/oauth/token`. Google debe tener el usuario de prueba autorizado. Facebook en modo desarrollo solo permite roles de la aplicación.
+La API genera y persiste un `state` aleatorio, consume el Authorization Code en el backend y redirige con un código de un solo uso (máximo cinco minutos). El JWT no aparece en la URL. Para probar en navegador, `APP_REDIRECT_URL` debe apuntar a `https://<dominio-auth>/api/auth/oauth/resultado`; esa página muestra el código para canjearlo en `POST /api/auth/oauth/token`. Google debe tener el usuario de prueba autorizado. GitHub solo se vincula si la cuenta proporciona al menos un correo verificado; se prefiere el principal y no se usa el nombre de usuario como correo.
 
-En Render, el callback de autenticación es `https://taller-final-autenticacion.onrender.com/api/auth/google/callback` para Google y `https://taller-final-autenticacion.onrender.com/api/auth/facebook/callback` para Facebook. Los flujos OAuth de producción aún requieren una prueba de extremo a extremo.
+En Render, los callbacks son `https://taller-final-autenticacion.onrender.com/api/auth/google/callback` y `https://taller-final-autenticacion.onrender.com/api/auth/github/callback`. El flujo Google se probó de extremo a extremo; GitHub requiere configurar sus variables en Render y realizar una prueba de extremo a extremo.
 
 ## Despliegue en Render
 
@@ -122,8 +125,8 @@ Las respuestas de API son JSON, salvo redirecciones OAuth y PDF. Los errores sig
 | POST | `/api/auth/login` | Público | Inicio con correo (`correo`, `password`); 401 credenciales y 403 cuenta sin verificar. |
 | GET | `/api/auth/google` | Público | Inicia OAuth Google. |
 | GET | `/api/auth/google/callback` | Proveedor | Valida `state`, obtiene identidad y redirige con código temporal. |
-| GET | `/api/auth/facebook` | Público | Inicia OAuth Facebook. |
-| GET | `/api/auth/facebook/callback` | Proveedor | Valida `state`, obtiene identidad y redirige con código temporal. |
+| GET | `/api/auth/github` | Público | Inicia OAuth GitHub. |
+| GET | `/api/auth/github/callback` | Proveedor | Valida `state`, obtiene identidad y redirige con código temporal. |
 | POST | `/api/auth/oauth/token` | Público | Canjea `{ "codigo": "..." }` por JWT. |
 | GET | `/api/auth/oauth/resultado?codigo=...` | Público | Página de prueba para mostrar el código OAuth. |
 | GET | `/api/auth/perfil` | JWT | Devuelve perfil sin contraseña ni datos sensibles. |
@@ -155,7 +158,7 @@ Personas aceptan `nombre`, `apellido`, `fechaNacimiento` (`AAAA-MM-DD`) y `ciuda
 
 | Patrón | Servicio y archivos | Problema que resuelve / justificación |
 |---|---|---|
-| Strategy | Autenticación: `src/services/proveedoresOAuth.js`, usado por `authService.js` | Selecciona la configuración y recuperación del perfil según Google o Facebook mediante el contrato común de cada estrategia. |
+| Strategy | Autenticación: `src/services/proveedoresOAuth.js`, usado por `authService.js` | Selecciona la configuración y recuperación del perfil según Google o GitHub mediante el contrato común de cada estrategia. |
 | Adapter | Autenticación: `src/services/proveedoresOAuth.js` | Adapta perfiles externos diferentes a la estructura común `{ id, correo, nombre, correoVerificado }` que usa el flujo de cuenta. |
 | Facade | Reportes: `src/services/reporteService.js` | Expone `generarReportePersonas()` para coordinar llamada autenticada a gestión y generación del PDF, ocultando esos pasos al controlador. |
 
@@ -169,7 +172,7 @@ El servicio `srv-reportes` genera documentos con [PDFKit](https://www.npmjs.com/
 
 Importe `postman/Taller-final.postman_collection.json`. Configure `auth_base`, `gestion_base`, `reportes_base` y `token` como variables de colección. Las URLs se deben actualizar con los dominios públicos de Render y el token se obtiene al iniciar sesión.
 
-Se han probado en Postman el registro y verificación de correo, el inicio de sesión, el perfil autenticado, operaciones de personas, teléfonos y perfiles sociales, respuestas de autorización y validación, y la descarga del PDF. Los flujos OAuth de Google y Facebook y las capturas de evidencia aún están pendientes. La rúbrica solicita capturas reales en `docs/evidencias/`: rama y despliegue de cada servicio, correo de verificación recibido, acceso Google, acceso Facebook, una operación de cada recurso, errores controlados y descarga del PDF. No incluya secretos ni datos personales en las capturas. El PDF de ejemplo descargado debe agregarse a `docs/reporte_ejemplo.pdf` solo después de retirar o anonimizar datos personales.
+Se han probado en Postman el registro y verificación de correo, el inicio de sesión, el perfil autenticado, operaciones de personas, teléfonos y perfiles sociales, respuestas de autorización y validación, y la descarga del PDF. Google OAuth se probó de extremo a extremo; GitHub OAuth y las capturas de evidencia aún están pendientes. La rúbrica original solicita Facebook OAuth; GitHub es una sustitución pendiente de aceptación por el instructor. La carpeta `docs/evidencias/` debe contener capturas reales de ramas y despliegues, correo de verificación, accesos OAuth aceptados, operaciones, errores controlados y descarga del PDF. No incluya secretos ni datos personales en las capturas. El PDF de ejemplo debe agregarse a `docs/reporte_ejemplo.pdf` solo después de retirar o anonimizar datos personales.
 
 ## Entrega segura
 
