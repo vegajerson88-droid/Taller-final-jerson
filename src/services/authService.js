@@ -126,11 +126,14 @@ async function consumirEstado(provider, state) {
 
 async function autorizarUrl(provider) {
   const config = estrategia(provider);
+  const clientId = config.clientId();
+  const callback = config.callback();
+  if (!clientId || !callback) throw new AppError(503, `El proveedor ${provider} no está configurado`);
   const state = await crearEstado(provider);
   const url = new URL(config.authorize);
   url.search = new URLSearchParams({
-    client_id: config.clientId(),
-    redirect_uri: config.callback(),
+    client_id: clientId,
+    redirect_uri: callback,
     response_type: 'code',
     scope: config.scopes,
     state,
@@ -141,20 +144,27 @@ async function autorizarUrl(provider) {
 
 async function tokenProveedor(provider, code) {
   const config = estrategia(provider);
+  const clientId = config.clientId();
+  const clientSecret = config.clientSecret();
+  const callback = config.callback();
+  if (!clientId || !clientSecret || !callback) {
+    throw new AppError(503, `El proveedor ${provider} no está configurado`);
+  }
   const credentials = new URLSearchParams({
-      client_id: config.clientId(),
-      client_secret: config.clientSecret(),
-      redirect_uri: config.callback(),
-      code,
-      ...(provider === 'google' ? { grant_type: 'authorization_code' } : {}),
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: callback,
+    code,
+    ...(provider === 'google' ? { grant_type: 'authorization_code' } : {}),
   });
-  const response = provider === 'facebook'
-    ? await fetch(`${config.token}?${credentials}`)
-    : await fetch(config.token, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: credentials,
-    });
+  const response = await fetch(config.token, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: credentials,
+  });
   if (!response.ok) throw new AppError(502, `El proveedor ${provider} rechazó la autorización`);
   return response.json();
 }

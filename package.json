@@ -2,7 +2,7 @@
   "name": "srv-autenticacion",
   "version": "1.0.0",
   "private": true,
-  "description": "Microservicio de autenticación con correo verificado, Google y Facebook",
+  "description": "Microservicio de autenticación con correo verificado, Google y GitHub",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
